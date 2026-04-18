@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Scholar's Guild</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <style>
+    /* ── RESET & BASE ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { font-size: 16px; }
+    body {
+      min-height: 100vh;
+      background: #0A0603;
+      color: #E8D5B0;
+      font-family: 'Crimson Pro', Georgia, serif;
+      background-image:
+        radial-gradient(ellipse 60% 50% at 15% 10%, rgba(196,163,90,0.06) 0%, transparent 70%),
+        radial-gradient(ellipse 50% 60% at 85% 90%, rgba(120,80,20,0.05) 0%, transparent 70%);
+    }
+    ::-webkit-scrollbar { width: 5px; }
+    ::-webkit-scrollbar-track { background: #0A0603; }
+    ::-webkit-scrollbar-thumb { background: #3D2E1E; border-radius: 3px; }
+
+    /* ── LAYOUT ── */
+    #app { max-width: 520px; margin: 0 auto; padding: 20px 16px 100px; }
+
+    /* ── TYPOGRAPHY ── */
+    .display { font-family: 'Playfair Display', Georgia, serif; }
+    .gold { color: #C4A35A; }
+    .muted { color: #8B7355; }
+    .dim { color: #5A4A35; }
+
+    /* ── CARDS ── */
+    .card {
+      background: linear-gradient(135deg, rgba(38,28,18,0.97), rgba(26,16,8,0.99));
+      border: 1px solid #2A1E0E;
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 14px;
+    }
+    .card.glow {
+      border-color: #C4A35A44;
+      box-shadow: 0 0 24px rgba(196,163,90,0.12), inset 0 1px 0 rgba(196,163,90,0.08);
+    }
+
+    /* ── BUTTONS ── */
+    button { cursor: pointer; font-family: 'Crimson Pro', Georgia, serif; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 11px 22px; border-radius: 9px; font-size: 15px; font-weight: 600;
+      letter-spacing: 0.02em; border: none; transition: all 0.2s; width: 100%;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #C4A35A, #8B6914);
+      color: #1A0E00;
+      box-shadow: 0 4px 16px rgba(196,163,90,0.25);
+    }
+    .btn-primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
+    .btn-ghost {
+      background: transparent;
+      color: #C4A35A;
+      border: 1px solid #3D2E1E;
+    }
+    .btn-ghost:hover { border-color: #C4A35A55; background: rgba(196,163,90,0.05); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none !important; }
+
+    /* ── INPUTS ── */
+    input[type=text], input[type=number], select, textarea {
+      width: 100%; padding: 11px 14px; border-radius: 9px;
+      background: rgba(255,255,255,0.03); border: 1px solid #2A1E0E;
+      color: #E8D5B0; font-family: 'Crimson Pro', Georgia, serif; font-size: 15px;
+      outline: none; transition: border-color 0.2s;
+    }
+    input:focus, select:focus, textarea:focus { border-color: #C4A35A55; }
+    select { cursor: pointer; }
+    select option { background: #1A1008; }
+    textarea { resize: vertical; min-height: 72px; }
+    input[type=range] { width: 100%; accent-color: #C4A35A; }
+
+    /* ── FORM GROUPS ── */
+    .field { margin-bottom: 14px; }
+    .field label { display: block; color: #8B7355; font-size: 12px; letter-spacing: 0.09em; margin-bottom: 7px; }
+
+    /* ── NAV TABS ── */
+    .tabs { display: flex; gap: 6px; margin-bottom: 18px; }
+    .tab {
+      flex: 1; padding: 10px 0; border-radius: 9px; font-size: 13px; font-weight: 600;
+      background: transparent; border: 1px solid #2A1E0E; color: #5A4A35;
+      transition: all 0.2s; letter-spacing: 0.01em;
+    }
+    .tab.active { background: rgba(196,163,90,0.12); border-color: #C4A35A55; color: #C4A35A; }
+
+    /* ── STATS GRID ── */
+    .stats-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-bottom: 14px; }
+    .stat-box { background: rgba(26,16,8,0.8); border: 1px solid #2A1E0E; border-radius: 12px; padding: 14px 10px; text-align: center; }
+    .stat-box .val { font-family: 'Playfair Display', Georgia, serif; font-size: 22px; color: #C4A35A; line-height: 1.1; }
+    .stat-box .lbl { font-size: 11px; color: #5A4A35; margin-top: 3px; }
+    .stat-box .ico { font-size: 18px; margin-bottom: 4px; }
+
+    /* ── XP BAR ── */
+    .xp-bar-wrap { margin: 6px 0; }
+    .xp-bar-labels { display: flex; justify-content: space-between; font-size: 12px; color: #8B7355; margin-bottom: 6px; }
+    .xp-bar-track { background: #120C04; border-radius: 6px; height: 8px; border: 1px solid #1A1008; }
+    .xp-bar-fill { height: 100%; border-radius: 6px; transition: width 0.9s ease; }
+    .xp-bar-sub { text-align: right; font-size: 11px; color: #3D2E1E; margin-top: 5px; }
+
+    /* ── BADGES ── */
+    .badges-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .badge-item {
+      display: flex; flex-direction: column; align-items: center;
+      padding: 10px 10px 8px; border-radius: 10px; min-width: 68px;
+      border: 1px solid #1A1008; transition: all 0.3s;
+    }
+    .badge-item.earned { background: rgba(196,163,90,0.07); border-color: #C4A35A33; }
+    .badge-item.locked { background: rgba(0,0,0,0.2); opacity: 0.32; }
+    .badge-item .bico { font-size: 22px; }
+    .badge-item .bname { font-size: 10px; color: #8B7355; margin-top: 4px; text-align: center; max-width: 64px; line-height: 1.3; }
+
+    /* ── LEADERBOARD ── */
+    .lb-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #140E06; }
+    .lb-row:last-child { border-bottom: none; }
+    .lb-rank { width: 30px; text-align: center; font-family: 'Playfair Display', Georgia, serif; font-size: 15px; font-weight: 700; }
+    .lb-info { flex: 1; }
+    .lb-name { font-size: 15px; color: #E8D5B0; }
+    .lb-sub { font-size: 12px; color: #5A4A35; margin-top: 2px; }
+    .lb-xp { text-align: right; }
+    .lb-xp .xp-val { font-size: 16px; color: #C4A35A; font-weight: 700; }
+    .lb-xp .xp-sub { font-size: 11px; color: #5A4A35; }
+
+    /* ── SESSION LOG ── */
+    .session-row { display: flex; align-items: flex-start; gap: 12px; padding: 13px 0; border-bottom: 1px solid #140E06; }
+    .session-row:last-child { border-bottom: none; }
+    .session-date { background: rgba(196,163,90,0.08); border-radius: 8px; padding: 8px 10px; min-width: 62px; text-align: center; font-size: 12px; color: #8B7355; }
+    .session-date .sxp { color: #C4A35A; font-weight: 700; font-size: 13px; margin-top: 2px; }
+
+    /* ── QUALITY BTNS ── */
+    .quality-btns { display: flex; gap: 8px; }
+    .q-btn {
+      flex: 1; padding: 11px 0; border-radius: 9px; font-size: 17px;
+      background: transparent; border: 1px solid #2A1E0E; color: #5A4A35;
+      transition: all 0.2s;
+    }
+    .q-btn.active { background: rgba(196,163,90,0.12); border-color: #C4A35A; color: #C4A35A; }
+
+    /* ── MISC ── */
+    .section-label { font-size: 11px; letter-spacing: 0.1em; color: #8B7355; margin-bottom: 12px; text-transform: uppercase; }
+    .divider { border: none; border-top: 1px solid #1A1008; margin: 14px 0; }
+    .rule-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #140E06; font-size: 14px; }
+    .rule-row:last-child { border-bottom: none; }
+
+    /* ── WELCOME FEATURES ── */
+    .feat-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; margin-top: 28px; }
+    .feat-box { text-align: center; padding: 16px 8px; background: rgba(196,163,90,0.04); border: 1px solid #1E1408; border-radius: 12px; }
+    .feat-box .fco { font-size: 26px; }
+    .feat-box .flb { font-size: 12px; color: #8B7355; margin-top: 6px; }
+
+    /* ── TOAST ── */
+    #toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+      background: linear-gradient(135deg, #C4A35A, #8B6914); color: #1A0E00;
+      padding: 12px 24px; border-radius: 50px; font-weight: 600; font-size: 15px;
+      transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
+      pointer-events: none; white-space: nowrap; z-index: 999;
+      box-shadow: 0 8px 32px rgba(196,163,90,0.35);
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* ── LOADING ── */
+    .spinner {
+      width: 32px; height: 32px; border: 2px solid #2A1E0E;
+      border-top-color: #C4A35A; border-radius: 50%;
+      animation: spin 0.8s linear infinite; margin: 0 auto;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── SETUP BANNER ── */
+    .setup-banner {
+      background: rgba(196,163,90,0.07); border: 1px solid #C4A35A33;
+      border-radius: 12px; padding: 16px 18px; margin-bottom: 20px;
+      font-size: 14px; line-height: 1.65; color: #8B7355;
+    }
+    .setup-banner code {
+      background: rgba(196,163,90,0.12); padding: 2px 7px; border-radius: 4px;
+      color: #C4A35A; font-family: monospace; font-size: 13px;
+    }
+    .setup-banner a { color: #C4A35A; }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 380px) {
+      .stats-grid { grid-template-columns: repeat(3,1fr); }
+      .stat-box .val { font-size: 18px; }
+    }
+  </style>
+</head>
+<body>
+<div id="app"></div>
+<div id="toast"></div>
+
+<script>
+/* ════════════════════════════════════════════════════════════
+   ██████████  CONFIGURATION  ██████████
+   
+   STEP 1: Go to https://supabase.com → New Project
+   STEP 2: Settings → API → copy "Project URL" and "anon public" key
+   STEP 3: Replace the two values below
+   STEP 4: Go to SQL Editor in Supabase and run the SQL in SETUP.sql
+   ════════════════════════════════════════════════════════════ */
+
+const SUPABASE_URL = "https://mmiwjnfodhxoqlltwhpg.supabase.co";       // e.g. https://xyzxyz.supabase.co
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1taXdqbmZvZGh4b3FsbHR3aHBnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY0ODI0NzEsImV4cCI6MjA5MjA1ODQ3MX0.AdI5yQtzSoGiJdBRsO_h1-brjr5_kzn17ma-Hv_tgCg"; // long string starting with eyJ...
+
+/* ════════════════════════════════════════════════════════════ */
+
+const IS_CONFIGURED = SUPABASE_URL !== "YOUR_SUPABASE_URL";
+
+// ── DATA CONSTANTS ───────────────────────────────────────────
+
+const FIELDS = [
+  "🧬 Medicine","⚖️ Law","💻 Tech","📊 Finance","🎨 Design",
+  "🔬 Science","📚 Education","🏗️ Engineering","🎵 Music","📈 Business",
+  "🌿 Nutrition","🧠 Psychology","✍️ Writing","🌍 Languages","🏛️ History"
+];
+
+const STUDY_TYPES = [
+  "Reading","Video Course","Practice Problems","Flashcards",
+  "Research","Project Work","Mentorship","Writing Notes","Podcast / Audio"
+];
+
+const BADGES = [
+  { id:"first_log",  icon:"🌱", name:"First Step",       desc:"Logged your first session",  threshold:1 },
+  { id:"streak_3",   icon:"🔥", name:"On Fire",          desc:"3-day streak",                threshold:3 },
+  { id:"streak_7",   icon:"⚡", name:"Lightning Mind",   desc:"7-day streak",                threshold:7 },
+  { id:"streak_14",  icon:"🌟", name:"Unstoppable",      desc:"14-day streak",               threshold:14 },
+  { id:"streak_30",  icon:"👑", name:"Scholar King",     desc:"30-day streak",               threshold:30 },
+  { id:"hours_10",   icon:"📖", name:"Bookworm",         desc:"10 hours logged",             threshold:10, type:"hours" },
+  { id:"hours_50",   icon:"🦉", name:"Night Owl Scholar",desc:"50 hours logged",             threshold:50, type:"hours" },
+  { id:"hours_100",  icon:"🏆", name:"Century Scholar",  desc:"100 hours logged",            threshold:100,type:"hours" },
+];
+
+const RANKS = [
+  { name:"Apprentice",  minXP:0,    color:"#8B7355", icon:"📜" },
+  { name:"Scholar",     minXP:200,  color:"#C4A35A", icon:"📚" },
+  { name:"Adept",       minXP:500,  color:"#7FB3D3", icon:"🔬" },
+  { name:"Expert",      minXP:1000, color:"#A8D8A8", icon:"⚗️" },
+  { name:"Master",      minXP:2000, color:"#E8A0BF", icon:"🎓" },
+  { name:"Grand Master",minXP:4000, color:"#FFD700", icon:"👑" },
+];
+
+// ── UTILS ────────────────────────────────────────────────────
+
+function today() { return new Date().toISOString().slice(0,10); }
+
+function daysAgo(n) {
+  const d = new Date(); d.setDate(d.getDate()-n); return d.toISOString().slice(0,10);
+}
+
+function calcStreak(sessions) {
+  const days = [...new Set(sessions.map(s=>s.date))].sort().reverse();
+  if (!days.length) return 0;
+  if (days[0] !== today() && days[0] !== daysAgo(1)) return 0;
+  let streak = 0;
+  for (let i = 0; i < days.length; i++) {
+    if (days[i] === daysAgo(i)) streak++;
+    else break;
+  }
+  return streak;
+}
+
+function calcXP(sessions) { return sessions.reduce((s,x)=>s+x.xp,0); }
+function calcHours(sessions) { return sessions.reduce((s,x)=>s+x.minutes,0)/60; }
+
+function getRank(xp) { return [...RANKS].reverse().find(r=>xp>=r.minXP)||RANKS[0]; }
+function nextRank(xp) { return RANKS.find(r=>r.minXP>xp); }
+
+function calcBadges(sessions) {
+  const streak = calcStreak(sessions);
+  const hours = calcHours(sessions);
+  return BADGES.filter(b => {
+    if (b.type==="hours") return hours >= b.threshold;
+    if (b.id==="first_log") return sessions.length >= 1;
+    return streak >= b.threshold;
+  });
+}
+
+function sessionXP(minutes, quality) {
+  const base = Math.floor(minutes/5)*5;
+  const mult = {1:1,2:1.3,3:1.6}[quality]||1;
+  return Math.round(base*mult);
+}
+
+function fmtMins(m) {
+  if (m<60) return `${m}m`;
+  const h=Math.floor(m/60), r=m%60;
+  return r ? `${h}h ${r}m` : `${h}h`;
+}
+
+function fmtDate(d) {
+  const [,mm,dd] = d.split('-');
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${months[+mm-1]} ${+dd}`;
+}
+
+// ── TOAST ────────────────────────────────────────────────────
+
+let toastTimer;
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 2800);
+}
+
+// ── STATE ────────────────────────────────────────────────────
+
+let db = null;
+let state = {
+  view: 'welcome',   // welcome | dashboard | log | logged
+  tab: 'home',
+  player: null,      // { id, name, field }
+  players: [],
+  sessions: [],      // all sessions for current player
+  allLeaderboard: [], // {name, field, xp, streak, hours, badges, rank, id}
+  loading: false,
+  logForm: { minutes:30, type:STUDY_TYPES[0], quality:2, notes:'' },
+  lastXP: 0,
+};
+
+function setState(patch) {
+  Object.assign(state, typeof patch==='function' ? patch(state) : patch);
+  render();
+}
+
+// ── SUPABASE OPS ─────────────────────────────────────────────
+
+async function initDB() {
+  if (!IS_CONFIGURED) return;
+  try {
+    db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  } catch(e) { console.error('Supabase init failed', e); }
+}
+
+async function loadLeaderboard() {
+  if (!db) return;
+  const { data: players } = await db.from('players').select('*');
+  const { data: sessions } = await db.from('sessions').select('*');
+  if (!players) return;
+  const board = players.map(p => {
+    const ps = (sessions||[]).filter(s=>s.player_id===p.id);
+    const xp = calcXP(ps);
+    return {
+      id: p.id, name: p.name, field: p.field,
+      xp, streak: calcStreak(ps),
+      hours: calcHours(ps),
+      badges: calcBadges(ps).length,
+      rank: getRank(xp),
+    };
+  }).sort((a,b)=>b.xp-a.xp);
+  setState({ allLeaderboard: board });
+}
+
+async function loadPlayerSessions(playerId) {
+  if (!db) return [];
+  const { data } = await db.from('sessions').select('*').eq('player_id', playerId).order('created_at', {ascending:false});
+  return data || [];
+}
+
+async function createPlayer(name, field) {
+  if (!db) return null;
+  const { data, error } = await db.from('players').insert({ name, field }).select().single();
+  if (error) throw error;
+  return data;
+}
+
+async function insertSession(playerId, { minutes, type, quality, notes, xp }) {
+  if (!db) return;
+  await db.from('sessions').insert({
+    player_id: playerId, minutes, type, quality, notes, xp, date: today()
+  });
+}
+
+async function fetchAllPlayers() {
+  if (!db) return [];
+  const { data } = await db.from('players').select('*').order('name');
+  return data || [];
+}
+
+// ── EVENT HANDLERS ───────────────────────────────────────────
+
+async function handleJoin(name, field) {
+  setState({ loading: true });
+  try {
+    const p = await createPlayer(name, field);
+    if (!p) { showToast('❌ Could not create player. Check Supabase config.'); setState({loading:false}); return; }
+    localStorage.setItem('sg_player_id', p.id);
+    localStorage.setItem('sg_player_name', p.name);
+    localStorage.setItem('sg_player_field', p.field);
+    const sessions = await loadPlayerSessions(p.id);
+    await loadLeaderboard();
+    setState({ player: p, sessions, view:'dashboard', loading:false });
+    showToast(`⚔️ Welcome to the Guild, ${p.name}!`);
+  } catch(e) {
+    showToast('❌ Error: ' + e.message);
+    setState({ loading:false });
+  }
+}
+
+async function handleResumePlayer(id, name, field) {
+  setState({ loading:true });
+  const sessions = await loadPlayerSessions(id);
+  await loadLeaderboard();
+  setState({ player:{id,name,field}, sessions, view:'dashboard', loading:false });
+}
+
+async function handleLogSession() {
+  const { player, logForm } = state;
+  const xp = sessionXP(logForm.minutes, logForm.quality);
+  setState({ loading:true });
+  try {
+    await insertSession(player.id, { ...logForm, xp });
+    const sessions = await loadPlayerSessions(player.id);
+    await loadLeaderboard();
+    setState({ sessions, loading:false, view:'logged', lastXP:xp });
+    showToast(`✨ +${xp} XP earned!`);
+  } catch(e) {
+    showToast('❌ ' + e.message);
+    setState({ loading:false });
+  }
+}
+
+async function handleSwitchPlayer(pid) {
+  const all = await fetchAllPlayers();
+  const p = all.find(x=>x.id===pid);
+  if (!p) return;
+  localStorage.setItem('sg_player_id', p.id);
+  localStorage.setItem('sg_player_name', p.name);
+  localStorage.setItem('sg_player_field', p.field);
+  const sessions = await loadPlayerSessions(p.id);
+  setState({ player:p, sessions, tab:'home' });
+  showToast(`Switched to ${p.name}`);
+}
+
+// ── RENDER HELPERS ───────────────────────────────────────────
+
+function el(tag, attrs={}, ...children) {
+  const e = document.createElement(tag);
+  for (const [k,v] of Object.entries(attrs)) {
+    if (k==='class') e.className=v;
+    else if (k.startsWith('on')) e[k]=v;
+    else if (k==='style') Object.assign(e.style, v);
+    else e.setAttribute(k,v);
+  }
+  for (const c of children.flat()) {
+    if (c==null||c===false) continue;
+    e.appendChild(typeof c==='string' ? document.createTextNode(c) : c);
+  }
+  return e;
+}
+
+function html(strings, ...vals) {
+  const d = document.createElement('div');
+  d.innerHTML = String.raw(strings, ...vals);
+  return d.firstElementChild;
+}
+
+function xpBar(xp) {
+  const rank = getRank(xp), next = nextRank(xp);
+  const pct = next ? Math.round(((xp-rank.minXP)/(next.minXP-rank.minXP))*100) : 100;
+  const wrap = el('div', {class:'xp-bar-wrap'});
+  wrap.innerHTML = `
+    <div class="xp-bar-labels">
+      <span>${rank.icon} ${rank.name}</span>
+      ${next?`<span>${next.name} ${next.icon}</span>`:'<span>👑 Max Rank</span>'}
+    </div>
+    <div class="xp-bar-track">
+      <div class="xp-bar-fill" style="width:${pct}%;background:linear-gradient(90deg,${rank.color},#C4A35A);box-shadow:0 0 8px ${rank.color}55"></div>
+    </div>
+    <div class="xp-bar-sub">${xp.toLocaleString()} XP${next?` · ${(next.minXP-xp).toLocaleString()} to ${next.name}`:' · Grand Master!'}</div>
+  `;
+  return wrap;
+}
+
+// ── VIEWS ────────────────────────────────────────────────────
+
+function renderSetupBanner() {
+  return el('div', {class:'setup-banner'}, ...[
+    el('div', {}, '⚠️  ', el('strong', {style:{color:'#C4A35A'}}, 'Supabase not connected yet.')),
+    el('div', {style:{marginTop:'8px'}},
+      'Open ', el('code', {}, 'index.html'), ' and replace ', el('code', {}, 'YOUR_SUPABASE_URL'),
+      ' and ', el('code', {}, 'YOUR_SUPABASE_ANON_KEY'), ' with your project values.'
+    ),
+    el('div', {style:{marginTop:'6px'}},
+      '📄 See ', el('a', {href:'SETUP.sql', target:'_blank'}, 'SETUP.sql'),
+      ' for the database tables, and ',
+      el('a', {href:'README.md', target:'_blank'}, 'README.md'),
+      ' for full deploy instructions.'
+    )
+  ]);
+}
+
+function renderWelcome() {
+  const savedId   = localStorage.getItem('sg_player_id');
+  const savedName = localStorage.getItem('sg_player_name');
+  const savedField= localStorage.getItem('sg_player_field');
+
+  const nameInput  = el('input', {type:'text', placeholder:'Your name...'});
+  let chosenField  = FIELDS[0];
+
+  const fieldSel = el('select');
+  FIELDS.forEach(f=>{ const o=el('option',{value:f},f); fieldSel.appendChild(o); });
+  fieldSel.onchange = () => chosenField = fieldSel.value;
+
+  const joinBtn = el('button', {class:'btn btn-primary', style:{marginTop:'4px'}}, '⚔️ Enter the Guild');
+  joinBtn.onclick = () => {
+    const name = nameInput.value.trim();
+    if (!name) { showToast('Enter your name first!'); return; }
+    if (!IS_CONFIGURED) { showToast('⚠️ Configure Supabase first!'); return; }
+    handleJoin(name, chosenField);
+  };
+  nameInput.onkeydown = e => { if(e.key==='Enter') joinBtn.click(); };
+
+  const root = el('div', {style:{paddingTop:'20px'}},
+    !IS_CONFIGURED ? renderSetupBanner() : null,
+
+    el('div', {style:{textAlign:'center',marginBottom:'36px'}},
+      el('div', {style:{fontSize:'52px',marginBottom:'8px'}}, '📜'),
+      el('h1', {class:'display gold', style:{fontSize:'36px',letterSpacing:'-0.02em',lineHeight:'1.1'}}, "The Scholar's Guild"),
+      el('p', {class:'muted', style:{marginTop:'10px',fontSize:'17px'}}, 'A daily study league for working minds')
+    ),
+
+    el('div', {class:'card glow'},
+      el('h3', {class:'display gold', style:{marginBottom:'16px',fontSize:'20px'}}, 'Join the Guild'),
+      el('div', {class:'field'}, el('label',{},'YOUR NAME'), nameInput),
+      el('div', {class:'field'}, el('label',{},'YOUR FIELD'), fieldSel),
+      joinBtn,
+
+      savedId ? el('div', {style:{marginTop:'14px'}},
+        el('hr', {class:'divider'}),
+        el('div', {class:'muted', style:{fontSize:'13px',marginBottom:'8px'}}, `Continue as ${savedName}?`),
+        el('button', {class:'btn btn-ghost', onclick:()=>handleResumePlayer(savedId,savedName,savedField)},
+          `→ Resume as ${savedName}`)
+      ) : null
+    ),
+
+    el('div', {class:'feat-grid'},
+      ...[['🔥','Build Streaks'],['⚡','Earn XP'],['👑','Win Crowns']].map(([ico,lbl])=>
+        el('div',{class:'feat-box'},el('div',{class:'fco'},ico),el('div',{class:'flb'},lbl))
+      )
+    )
+  );
+  return root;
+}
+
+function renderLog() {
+  const { logForm, player, sessions } = state;
+  const hasToday = sessions.some(s=>s.date===today());
+  const xp = sessionXP(logForm.minutes, logForm.quality);
+
+  const minuteVal = el('span', {class:'gold'}, fmtMins(logForm.minutes));
+  const rangeInput = el('input', {type:'range', min:5, max:240, step:5, value:logForm.minutes});
+  rangeInput.oninput = e => {
+    logForm.minutes = +e.target.value;
+    minuteVal.textContent = fmtMins(logForm.minutes);
+    xpPreview.textContent = '+' + sessionXP(logForm.minutes, logForm.quality);
+  };
+
+  const typeSel = el('select');
+  STUDY_TYPES.forEach(t=>{ const o=el('option',{value:t},t); if(t===logForm.type) o.selected=true; typeSel.appendChild(o); });
+  typeSel.onchange = e => logForm.type = e.target.value;
+
+  const qBtns = [['⭐','Distracted',1],['⭐⭐','Focused',2],['⭐⭐⭐','Deep Work',3]].map(([ico,lbl,q])=>{
+    const b = el('button',{class:'q-btn'+(logForm.quality===q?' active':'')},ico);
+    b.onclick = () => {
+      logForm.quality = q;
+      qBtns.forEach((bb,i)=>bb.classList.toggle('active',i+1===q));
+      xpPreview.textContent = '+' + sessionXP(logForm.minutes, q);
+      qLabel.textContent = lbl;
+    };
+    return b;
+  });
+  const qLabel = el('div',{class:'dim',style:{fontSize:'12px',marginTop:'6px'}},
+    ['Distracted','Focused','Deep Work'][logForm.quality-1]);
+
+  const notesInput = el('textarea',{placeholder:'Topic, chapter, concept... (optional)'});
+  notesInput.value = logForm.notes;
+  notesInput.oninput = e => logForm.notes = e.target.value;
+
+  const xpPreview = el('div',{class:'display',style:{color:'#FFD700',fontSize:'32px',lineHeight:'1'}}, `+${xp}`);
+
+  const submitBtn = el('button',{class:'btn btn-primary'},'Commit to the Guild ✦');
+  submitBtn.onclick = handleLogSession;
+
+  return el('div',{},
+    el('button',{class:'btn btn-ghost',style:{width:'auto',marginBottom:'20px'},
+      onclick:()=>setState({view:'dashboard'})}, '← Back'),
+
+    el('h2',{class:'display gold',style:{fontSize:'24px',marginBottom:'20px'}},'Log Study Session'),
+
+    hasToday ? el('div',{style:{background:'rgba(196,163,90,0.07)',border:'1px solid #3D2E1E',borderRadius:'9px',padding:'10px 14px',marginBottom:'16px',color:'#8B7355',fontSize:'14px'}},
+      '✅ You\'ve already logged today — log more if you kept studying!') : null,
+
+    el('div',{class:'card'},
+      el('div',{class:'field'}, el('label',{},'STUDY TYPE'), typeSel),
+
+      el('div',{class:'field'},
+        el('label',{},'DURATION: ',minuteVal),
+        rangeInput,
+        el('div',{style:{display:'flex',justifyContent:'space-between',fontSize:'11px',color:'#3D2E1E',marginTop:'4px'}},
+          el('span',{},'5m'),el('span',{},'1h'),el('span',{},'2h'),el('span',{},'4h'))
+      ),
+
+      el('div',{class:'field'},
+        el('label',{},'SESSION QUALITY'),
+        el('div',{class:'quality-btns'},...qBtns),
+        qLabel
+      ),
+
+      el('div',{class:'field'}, el('label',{},'WHAT DID YOU STUDY? (optional)'), notesInput),
+
+      el('div',{style:{background:'rgba(196,163,90,0.06)',borderRadius:'9px',padding:'14px',textAlign:'center',margin:'4px 0 16px'}},
+        el('div',{class:'muted',style:{fontSize:'12px',letterSpacing:'0.08em'}},'XP THIS SESSION'),
+        xpPreview
+      ),
+
+      submitBtn
+    )
+  );
+}
+
+function renderLogged() {
+  return el('div',{style:{textAlign:'center',paddingTop:'40px'}},
+    el('div',{style:{fontSize:'56px',marginBottom:'16px'}},'✨'),
+    el('h2',{class:'display gold',style:{fontSize:'26px'}},'Session Logged!'),
+    el('div',{style:{color:'#FFD700',fontSize:'36px',margin:'12px 0'}},`+${state.lastXP} XP`),
+    el('p',{class:'muted',style:{fontSize:'16px'}},
+      fmtMins(state.logForm.minutes),' of ',state.logForm.type),
+    el('button',{class:'btn btn-primary',style:{marginTop:'24px',maxWidth:'260px',margin:'24px auto 0'},
+      onclick:()=>setState({view:'dashboard',tab:'home'})}, '← Back to Dashboard')
+  );
+}
+
+function renderDashboard() {
+  const { player, sessions, allLeaderboard, tab } = state;
+  const xp      = calcXP(sessions);
+  const streak  = calcStreak(sessions);
+  const hours   = calcHours(sessions);
+  const rank    = getRank(xp);
+  const badges  = calcBadges(sessions);
+  const myLBPos = allLeaderboard.findIndex(p=>p.id===player.id)+1 || '—';
+  const hasToday= sessions.some(s=>s.date===today());
+
+  // ── Tab buttons
+  const tabs = el('div',{class:'tabs'},
+    ...['home','league','history'].map(t=>{
+      const labels = {home:'🏠 Home',league:'🏆 League',history:'📜 History'};
+      const b = el('button',{class:'tab'+(tab===t?' active':'')},labels[t]);
+      b.onclick = () => setState({tab:t});
+      return b;
+    })
+  );
+
+  // ── Header
+  const header = el('div',{style:{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:'18px'}},
+    el('div',{},
+      el('div',{class:'dim',style:{fontSize:'11px',letterSpacing:'0.1em'}},"THE SCHOLAR'S GUILD"),
+      el('div',{class:'display gold',style:{fontSize:'22px',lineHeight:'1.2'}}, player.name),
+      el('div',{class:'muted',style:{fontSize:'13px'}}, player.field)
+    ),
+    el('div',{style:{textAlign:'right'}},
+      el('div',{style:{fontSize:'28px'}}, rank.icon),
+      el('div',{style:{color:rank.color,fontSize:'13px',fontWeight:'700'}}, rank.name),
+      el('div',{class:'dim',style:{fontSize:'12px'}}, `#${myLBPos} Guild`)
+    )
+  );
+
+  // ── HOME TAB
+  function homeTab() {
+    const statsGrid = el('div',{class:'stats-grid'},
+      ...[
+        {ico:'⚡',val:xp.toLocaleString(),lbl:'XP'},
+        {ico:'🔥',val:`${streak}d`,lbl:'Streak'},
+        {ico:'⏳',val:hours.toFixed(1),lbl:'Hours'},
+      ].map(s=>el('div',{class:'stat-box'},
+        el('div',{class:'ico'},s.ico),
+        el('div',{class:'val'},s.val),
+        el('div',{class:'lbl'},s.lbl)
+      ))
+    );
+
+    const xpCard = el('div',{class:'card'}, xpBar(xp));
+
+    // CTA
+    const ctaCard = el('div',{class:'card glow',style:{textAlign:'center'}});
+    if (hasToday) {
+      ctaCard.innerHTML = `
+        <div style="font-size:30px;margin-bottom:8px">✅</div>
+        <div class="display gold" style="font-size:18px">Session logged today!</div>
+        <div class="muted" style="font-size:14px;margin-top:6px">Your streak is alive. See you tomorrow.</div>
+      `;
+      const logMore = el('button',{class:'btn btn-ghost',style:{marginTop:'14px'}}, 'Log another session');
+      logMore.onclick = () => setState({view:'log'});
+      ctaCard.appendChild(logMore);
+    } else {
+      ctaCard.innerHTML = `
+        <div style="font-size:30px;margin-bottom:8px">⚠️</div>
+        <div class="display gold" style="font-size:18px">No session logged today</div>
+        <div class="muted" style="font-size:14px;margin-top:6px">Log now to keep your streak alive!</div>
+      `;
+      const logBtn = el('button',{class:'btn btn-primary',style:{marginTop:'14px'}}, 'Log Today\'s Study →');
+      logBtn.onclick = () => setState({view:'log'});
+      ctaCard.appendChild(logBtn);
+    }
+
+    // Badges
+    const badgeCard = el('div',{class:'card'},
+      el('div',{class:'section-label'},`BADGES EARNED (${badges.length}/${BADGES.length})`),
+      el('div',{class:'badges-grid'},
+        ...BADGES.map(b=>{
+          const earned = badges.find(x=>x.id===b.id);
+          const item = el('div',{class:'badge-item'+(earned?' earned':' locked'),title:b.desc},
+            el('div',{class:'bico'},b.icon),
+            el('div',{class:'bname'},b.name)
+          );
+          return item;
+        })
+      )
+    );
+
+    // Switch player
+    const membersCard = el('div',{class:'card'},
+      el('div',{class:'section-label'},'GUILD MEMBERS'),
+    );
+    allLeaderboard.forEach(p=>{
+      const row = el('button',{style:{
+        display:'flex',alignItems:'center',gap:'10px',width:'100%',
+        padding:'10px 12px',borderRadius:'8px',cursor:'pointer',marginBottom:'6px',
+        background: p.id===player.id ? 'rgba(196,163,90,0.1)' : 'transparent',
+        border:`1px solid ${p.id===player.id?'#C4A35A44':'#2A1E0E'}`,
+        color: p.id===player.id?'#C4A35A':'#8B7355',
+        fontFamily:"'Crimson Pro',Georgia,serif", fontSize:'15px', textAlign:'left'
+      }},
+        el('span',{style:{fontSize:'18px'}}, p.rank.icon),
+        el('span',{style:{flex:'1'}}, p.name),
+        el('span',{class:'dim',style:{fontSize:'12px'}}, p.field.split(' ')[0]),
+        p.id===player.id ? el('span',{class:'dim',style:{fontSize:'12px'}},'← you') : null
+      );
+      if (p.id!==player.id) row.onclick = ()=>handleSwitchPlayer(p.id);
+      membersCard.appendChild(row);
+    });
+
+    return el('div',{}, statsGrid, xpCard, ctaCard, badgeCard, membersCard);
+  }
+
+  // ── LEAGUE TAB
+  function leagueTab() {
+    const leader = allLeaderboard[0];
+    const leaderCard = leader ? el('div',{class:'card glow',style:{textAlign:'center',marginBottom:'14px'}},
+      el('div',{class:'section-label'},'CURRENT LEADER'),
+      el('div',{style:{fontSize:'40px',margin:'4px 0'}},'👑'),
+      el('div',{class:'display',style:{color:'#FFD700',fontSize:'22px'}}, leader.name),
+      el('div',{class:'muted',style:{fontSize:'13px',marginTop:'2px'}}, `${leader.field} · ${leader.xp.toLocaleString()} XP`),
+      el('div',{style:{display:'flex',justifyContent:'center',gap:'20px',marginTop:'10px'}},
+        el('span',{class:'gold',style:{fontSize:'14px'}},`🔥 ${leader.streak}d`),
+        el('span',{class:'gold',style:{fontSize:'14px'}},`⏳ ${leader.hours.toFixed(1)}h`),
+        el('span',{class:'gold',style:{fontSize:'14px'}},`🏅 ${leader.badges}`)
+      )
+    ) : null;
+
+    const rankColors = ['#FFD700','#C0C0C0','#CD7F32'];
+    const rankIcons  = ['👑','🥈','🥉'];
+
+    const lbCard = el('div',{class:'card'},
+      el('div',{class:'section-label'},'GUILD RANKINGS'),
+      ...allLeaderboard.map((p,i)=>
+        el('div',{class:'lb-row'},
+          el('div',{class:'lb-rank',style:{color:rankColors[i]||'#5A4A35'}}, i<3?rankIcons[i]:`#${i+1}`),
+          el('div',{style:{fontSize:'22px'}}, p.rank.icon),
+          el('div',{class:'lb-info'},
+            el('div',{class:'lb-name',style:{color:p.id===player.id?'#C4A35A':'#E8D5B0'}},
+              p.name, p.id===player.id ? el('span',{class:'dim',style:{fontSize:'12px'}}, ' (you)') : null),
+            el('div',{class:'lb-sub'}, `${p.field} · ${p.rank.name}`)
+          ),
+          el('div',{class:'lb-xp'},
+            el('div',{class:'xp-val'}, p.xp.toLocaleString()),
+            el('div',{class:'xp-sub'}, `🔥${p.streak}d 🏅${p.badges}`)
+          )
+        )
+      )
+    );
+
+    const rulesCard = el('div',{class:'card'},
+      el('div',{class:'section-label'},'HOW XP IS EARNED'),
+      ...[
+        ['5 mins studied','5 XP base'],
+        ['⭐ Quality','1× multiplier'],
+        ['⭐⭐ Quality','1.3× multiplier'],
+        ['⭐⭐⭐ Deep Work','1.6× multiplier'],
+        ['Every day logged','Streak builds badges'],
+        ['Longer sessions','More XP, more rank'],
+      ].map(([k,v])=>el('div',{class:'rule-row'},
+        el('span',{class:'muted'},k), el('span',{class:'gold'},v)
+      ))
+    );
+
+    const rewardsCard = el('div',{class:'card'},
+      el('div',{class:'section-label'},'🏆 REWARD IDEAS FOR YOUR GROUP')
+    );
+    rewardsCard.innerHTML += `
+      <div style="font-size:14px;line-height:1.75;color:#8B7355">
+        <p>🥇 <span class="gold">Monthly Crown</span> — Top XP earner picks next group challenge topic</p>
+        <p>🔥 <span class="gold">Streak Shield</span> — Longest streak earns a "skip one day free" pass</p>
+        <p>📚 <span class="gold">Deep Diver</span> — Most hours in a week earns a book or course voucher</p>
+        <p>⚡ <span class="gold">Grand Master</span> — Reach 4000 XP: winner picks a real reward (coffee, dinner, etc.) funded by the group</p>
+        <p>🎓 <span class="gold">Field Expert</span> — Teach the group one thing from your domain every month</p>
+      </div>
+    `;
+
+    return el('div',{}, leaderCard, lbCard, rulesCard, rewardsCard);
+  }
+
+  // ── HISTORY TAB
+  function historyTab() {
+    const card = el('div',{class:'card'},
+      el('div',{class:'section-label'},'YOUR SESSION LOG')
+    );
+    if (!sessions.length) {
+      card.appendChild(el('div',{class:'muted',style:{textAlign:'center',padding:'24px',fontSize:'15px'}},'No sessions yet. Start studying! 📚'));
+    } else {
+      sessions.forEach(s=>{
+        const stars = ['⭐','⭐⭐','⭐⭐⭐'][s.quality-1]||'⭐';
+        const row = el('div',{class:'session-row'},
+          el('div',{class:'session-date'},
+            el('div',{},fmtDate(s.date)),
+            el('div',{class:'sxp'},`+${s.xp}`)
+          ),
+          el('div',{style:{flex:'1'}},
+            el('div',{style:{color:'#E8D5B0',fontSize:'15px'}}, s.type),
+            el('div',{class:'dim',style:{fontSize:'12px',marginTop:'2px'}}, `${fmtMins(s.minutes)} · ${stars}`),
+            s.notes ? el('div',{class:'muted',style:{fontSize:'13px',marginTop:'4px',fontStyle:'italic'}},s.notes) : null
+          )
+        );
+        card.appendChild(row);
+      });
+    }
+    return el('div',{},card);
+  }
+
+  const tabContent = tab==='home' ? homeTab() : tab==='league' ? leagueTab() : historyTab();
+  return el('div',{}, header, tabs, tabContent);
+}
+
+function renderLoading() {
+  return el('div',{style:{textAlign:'center',padding:'60px 0'}},
+    el('div',{class:'spinner'}),
+    el('div',{class:'muted',style:{marginTop:'16px',fontSize:'14px'}},'Loading...')
+  );
+}
+
+// ── MAIN RENDER ──────────────────────────────────────────────
+
+function render() {
+  const root = document.getElementById('app');
+  root.innerHTML = '';
+  let view;
+  if (state.loading) {
+    view = renderLoading();
+  } else if (state.view==='welcome') {
+    view = renderWelcome();
+  } else if (state.view==='log') {
+    view = renderLog();
+  } else if (state.view==='logged') {
+    view = renderLogged();
+  } else {
+    view = renderDashboard();
+  }
+  root.appendChild(view);
+}
+
+// ── INIT ─────────────────────────────────────────────────────
+
+async function init() {
+  render();
+  await initDB();
+
+  // Auto-resume if player stored
+  const savedId    = localStorage.getItem('sg_player_id');
+  const savedName  = localStorage.getItem('sg_player_name');
+  const savedField = localStorage.getItem('sg_player_field');
+
+  if (IS_CONFIGURED && savedId && savedName) {
+    setState({ loading:true });
+    const sessions = await loadPlayerSessions(savedId);
+    await loadLeaderboard();
+    setState({
+      player: { id:savedId, name:savedName, field:savedField },
+      sessions, view:'dashboard', loading:false
+    });
+  } else {
+    render();
+  }
+}
+
+init();
+</script>
+</body>
+</html>
