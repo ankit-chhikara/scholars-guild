@@ -443,6 +443,57 @@ async function handleSwitchPlayer(pid) {
   showToast(`Switched to ${p.name}`);
 }
 
+async function deleteSession(sessionId) {
+  if (!db) return;
+  const confirmed = confirm('Delete this session? This cannot be undone.');
+  if (!confirmed) return;
+  try {
+    await db.from('sessions').delete().eq('id', sessionId);
+    const sessions = await loadPlayerSessions(state.player.id);
+    await loadLeaderboard();
+    setState({ sessions });
+    showToast('✅ Session deleted');
+  } catch(e) {
+    showToast('❌ ' + e.message);
+  }
+}
+
+async function deleteAllSessionsForPlayer(pid) {
+  if (!db) return;
+  const confirmed = confirm(`Delete ALL sessions for this player? This cannot be undone.`);
+  if (!confirmed) return;
+  try {
+    await db.from('sessions').delete().eq('player_id', pid);
+    if (state.player.id === pid) {
+      const sessions = await loadPlayerSessions(pid);
+      setState({ sessions });
+    }
+    await loadLeaderboard();
+    showToast('✅ All sessions deleted for this player');
+  } catch(e) {
+    showToast('❌ ' + e.message);
+  }
+}
+
+async function deletePlayer(pid) {
+  if (!db) return;
+  const confirmed = confirm(`Delete this player and all their sessions? Cannot be undone.`);
+  if (!confirmed) return;
+  try {
+    await db.from('players').delete().eq('id', pid);
+    if (state.player.id === pid) {
+      localStorage.removeItem('sg_player_id');
+      localStorage.removeItem('sg_player_name');
+      localStorage.removeItem('sg_player_field');
+      setState({ player:null, view:'welcome', sessions:[] });
+    }
+    await loadLeaderboard();
+    showToast('✅ Player deleted');
+  } catch(e) {
+    showToast('❌ ' + e.message);
+  }
+}
+
 // ── RENDER HELPERS ───────────────────────────────────────────
 
 function el(tag, attrs={}, ...children) {
@@ -654,8 +705,8 @@ function renderDashboard() {
 
   // ── Tab buttons
   const tabs = el('div',{class:'tabs'},
-    ...['home','league','history'].map(t=>{
-      const labels = {home:'🏠 Home',league:'🏆 League',history:'📜 History'};
+    ...['home','league','history','manage'].map(t=>{
+      const labels = {home:'🏠 Home',league:'🏆 League',history:'📜 History',manage:'⚙️ Manage'};
       const b = el('button',{class:'tab'+(tab===t?' active':'')},labels[t]);
       b.onclick = () => setState({tab:t});
       return b;
@@ -848,7 +899,108 @@ function renderDashboard() {
     return el('div',{},card);
   }
 
-  const tabContent = tab==='home' ? homeTab() : tab==='league' ? leagueTab() : historyTab();
+  // ── MANAGE TAB
+  function manageTab() {
+    const container = el('div');
+
+    // Delete individual sessions
+    const histCard = el('div', {class:'card'});
+    histCard.appendChild(el('div', {class:'section-label'}, 'DELETE SESSIONS'));
+    histCard.appendChild(el('div', {class:'muted', style:{fontSize:'13px', marginBottom:'12px'}}, 'Click the 🗑️ button next to any session to delete it.'));
+    
+    if (sessions.length === 0) {
+      histCard.appendChild(el('div', {class:'dim', style:{fontSize:'14px',padding:'16px'}}, 'No sessions to delete'));
+    } else {
+      sessions.forEach(s => {
+        const stars = ['⭐','⭐⭐','⭐⭐⭐'][s.quality-1]||'⭐';
+        const row = el('div', {style:{
+          display:'flex', alignItems:'center', gap:'12px', padding:'10px 0',
+          borderBottom:'1px solid #140E06', justifyContent:'space-between'
+        }},
+          el('div', {style:{flex:'1'}},
+            el('div', {style:{color:'#E8D5B0',fontSize:'15px'}}, `${s.type} (${fmtDate(s.date)})`),
+            el('div', {class:'dim',style:{fontSize:'12px',marginTop:'2px'}}, `${fmtMins(s.minutes)} · ${stars} · +${s.xp}XP`)
+          ),
+          el('button', {style:{
+            background:'rgba(139,32,32,0.3)', border:'1px solid #8B2020', borderRadius:'8px',
+            color:'#FFB3B3', padding:'6px 12px', cursor:'pointer', fontSize:'12px'
+          }, onclick:()=>deleteSession(s.id), 
+          '🗑️ Delete'})
+        );
+        histCard.appendChild(row);
+      });
+    }
+    container.appendChild(histCard);
+
+    // Player management
+    const playersCard = el('div', {class:'card'});
+    playersCard.appendChild(el('div', {class:'section-label'}, 'PLAYER MANAGEMENT'));
+    playersCard.appendChild(el('div', {style:{marginBottom:'14px'}}, ...allLeaderboard.map(p => {
+      const btnContainer = el('div', {style:{
+        display:'flex', alignItems:'center', gap:'8px', padding:'12px 0',
+        borderBottom:'1px solid #140E06', justifyContent:'space-between'
+      }});
+      
+      const info = el('div', {style:{flex:'1'}},
+        el('div', {style:{color:'#E8D5B0',fontSize:'15px'}}, p.name),
+        el('div', {class:'dim',style:{fontSize:'12px',marginTop:'2px'}}, `${p.field} · ${p.xp}XP · ${p.hours.toFixed(1)}h`)
+      );
+      btnContainer.appendChild(info);
+
+      const btnWrap = el('div', {style:{display:'flex',gap:'6px',fontSize:'12px'}});
+      
+      const delSessBtn = el('button', {style:{
+        background:'transparent', border:'1px solid #3D2E1E', borderRadius:'6px',
+        color:'#8B7355', padding:'6px 10px', cursor:'pointer', fontSize:'12px'
+      }, onclick:()=>deleteAllSessionsForPlayer(p.id),
+      '🗑️ Sessions'});
+      btnWrap.appendChild(delSessBtn);
+
+      if (p.id !== player.id) {
+        const delPlayerBtn = el('button', {style:{
+          background:'rgba(139,32,32,0.3)', border:'1px solid #8B2020', borderRadius:'6px',
+          color:'#FFB3B3', padding:'6px 10px', cursor:'pointer', fontSize:'12px'
+        }, onclick:()=>deletePlayer(p.id),
+        '❌ Player'});
+        btnWrap.appendChild(delPlayerBtn);
+      }
+      
+      btnContainer.appendChild(btnWrap);
+      return btnContainer;
+    })));
+    container.appendChild(playersCard);
+
+    // Export data (Supabase link)
+    const exportCard = el('div', {class:'card'});
+    exportCard.appendChild(el('div', {class:'section-label'}, 'EXPORT DATA'));
+    exportCard.appendChild(el('div', {class:'muted', style:{fontSize:'13px', lineHeight:'1.6'}},
+      'Your data lives in Supabase (your account). You can: ',
+      el('br'), el('br'),
+      '1. Go to ', el('strong', {}, 'Supabase.com → your project → SQL Editor'),
+      el('br'),
+      '2. Export tables as CSV using your database',
+      el('br'),
+      '3. Or download directly from the Data Browser'
+    ));
+    container.appendChild(exportCard);
+
+    // Danger zone
+    const dangerCard = el('div', {class:'card'});
+    dangerCard.appendChild(el('div', {class:'section-label', style:{color:'#8B2020'}}, '⚠️ DANGER ZONE'));
+    dangerCard.appendChild(el('div', {class:'muted', style:{fontSize:'13px', marginBottom:'12px'}}, 'Only the current player can delete their own profile below.'));
+    
+    const delMeBtn = el('button', {class:'btn', style:{
+      background:'rgba(139,32,32,0.4)', border:'1px solid #8B2020', color:'#FFB3B3'
+    }, onclick:()=>deletePlayer(player.id),
+    '🔴 Delete My Profile & All Sessions'});
+    dangerCard.appendChild(delMeBtn);
+    
+    container.appendChild(dangerCard);
+
+    return container;
+  }
+
+  const tabContent = tab==='home' ? homeTab() : tab==='league' ? leagueTab() : tab==='history' ? historyTab() : manageTab();
   return el('div',{}, header, tabs, tabContent);
 }
 
